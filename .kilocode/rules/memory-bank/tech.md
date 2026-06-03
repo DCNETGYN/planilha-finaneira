@@ -59,7 +59,10 @@ bun typecheck      # Run TypeScript type checking
 {
   "next": "^16.1.3", // Framework
   "react": "^19.2.3", // UI library
-  "react-dom": "^19.2.3" // React DOM
+  "react-dom": "^19.2.3", // React DOM
+  "@kilocode/app-builder-db": "github:Kilo-Org/app-builder-db", // Database client
+  "drizzle-orm": "^0.45.2", // ORM
+  "xlsx": "^0.18.5" // Excel export
 }
 ```
 
@@ -96,7 +99,24 @@ bun typecheck      # Run TypeScript type checking
         ├── layout.tsx      # Root layout
         ├── page.tsx        # Home page
         ├── globals.css     # Global styles
-        └── favicon.ico     # Site icon
+        ├── favicon.ico     # Site icon
+        ├── actions/
+        │   └── transactions.ts  # Server actions
+        ├── api/
+        │   ├── transactions/route.ts
+        │   └── reports/route.ts   # Excel export
+        ├── components/
+        │   └── AddTransactionForm.tsx
+        ├── transactions/
+        │   └── page.tsx  # Transaction list
+        ├── reports/
+        │   └── page.tsx  # Reports page
+        └── settings/
+        │   └── page.tsx  # Settings page
+    └── db/
+        ├── schema.ts     # Database schema
+        ├── index.ts      # Database client
+        └── migrations/ # Drizzle migrations
 ```
 
 ## Technical Constraints
