@@ -100,6 +100,30 @@ export async function createPaymentMethod(data: {
   revalidatePath("/");
 }
 
+export async function updatePaymentMethod(id: number, data: {
+  name?: string;
+  balance?: number;
+  limit?: number;
+}) {
+  await db.update(paymentMethods).set(data).where(eq(paymentMethods.id, id));
+  revalidatePath("/");
+}
+
+export async function createBudget(data: {
+  categoryId: number;
+  amount: number;
+  month: number;
+  year: number;
+}) {
+  await db.insert(budgets).values({
+    categoryId: data.categoryId,
+    amount: data.amount,
+    month: data.month,
+    year: data.year,
+  });
+  revalidatePath("/");
+}
+
 export async function getMonthlySummary(month: number, year: number) {
   const start = new Date(year, month - 1, 1);
   const end = new Date(year, month, 1);
@@ -137,5 +161,57 @@ export async function getDashboardStats() {
     monthlyExpense: Number(monthly.totalExpense) || 0,
     creditCards,
     pendingBills: pendingBills.length,
+  };
+}
+
+export async function getReportData(months: number = 6) {
+  const allTransactions = await db
+    .select({
+      id: transactions.id,
+      description: transactions.description,
+      amount: transactions.amount,
+      type: transactions.type,
+      paymentMethod: transactions.paymentMethod,
+      date: transactions.date,
+      status: transactions.status,
+      notes: transactions.notes,
+      categoryName: categories.name,
+    })
+    .from(transactions)
+    .leftJoin(categories, eq(transactions.categoryId, categories.id))
+    .orderBy(desc(transactions.date));
+
+  const dailySummary: Record<string, { income: number; expense: number }> = {};
+  const paymentMethodSummary: Record<string, { income: number; expense: number }> = {
+    pix: { income: 0, expense: 0 },
+    credit: { income: 0, expense: 0 },
+    debit: { income: 0, expense: 0 },
+  };
+  const categorySummary: Record<string, number> = {};
+
+  for (const tx of allTransactions) {
+    const dateKey = new Date(tx.date!).toISOString().split("T")[0];
+    if (!dailySummary[dateKey]) {
+      dailySummary[dateKey] = { income: 0, expense: 0 };
+    }
+
+    const method = tx.paymentMethod as "pix" | "credit" | "debit";
+    if (tx.type === "income") {
+      dailySummary[dateKey].income += tx.amount;
+      paymentMethodSummary[method].income += tx.amount;
+    } else {
+      dailySummary[dateKey].expense += tx.amount;
+      paymentMethodSummary[method].expense += tx.amount;
+    }
+
+    const catName = tx.categoryName || "Sem categoria";
+    categorySummary[catName] = (categorySummary[catName] || 0) + (tx.type === "expense" ? tx.amount : 0);
+  }
+
+  return {
+    transactions: allTransactions,
+    dailySummary,
+    paymentMethodSummary,
+    categorySummary,
   };
 }

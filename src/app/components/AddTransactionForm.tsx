@@ -4,9 +4,21 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { TransactionStatus } from "@/app/actions/transactions";
 
+const DEFAULT_CATEGORIES = [
+  { id: 1, name: "Alimentação", type: "expense" },
+  { id: 2, name: "Moradia", type: "expense" },
+  { id: 3, name: "Transporte", type: "expense" },
+  { id: 4, name: "Saúde", type: "expense" },
+  { id: 5, name: "Lazer", type: "expense" },
+  { id: 6, name: "Salário", type: "income" },
+  { id: 7, name: "Investimentos", type: "income" },
+  { id: 8, name: "Outros", type: "expense" },
+];
+
 export default function AddTransactionForm() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [selectedType, setSelectedType] = useState<"income" | "expense">("expense");
 
   async function handleSubmit(formData: FormData) {
     setLoading(true);
@@ -66,10 +78,23 @@ export default function AddTransactionForm() {
           <select
             name="type"
             required
+            onChange={(e) => setSelectedType(e.target.value as "income" | "expense")}
             className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500"
           >
             <option value="expense">Despesa</option>
             <option value="income">Receita</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-1">Categoria</label>
+          <select
+            name="categoryId"
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="">Selecione...</option>
+            {DEFAULT_CATEGORIES.filter((c) => c.type === selectedType).map((cat) => (
+              <option key={cat.id} value={cat.id}>{cat.name}</option>
+            ))}
           </select>
         </div>
         <div>
@@ -84,18 +109,19 @@ export default function AddTransactionForm() {
             <option value="credit">Crédito</option>
           </select>
         </div>
-        <div>
-          <label className="block text-sm font-medium mb-1">Status</label>
-          <select
-            name="status"
-            required
-            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="completed">Concluído</option>
-            <option value="pending">Pendente</option>
-            <option value="overdue">Atrasado</option>
-          </select>
-        </div>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium mb-1">Status</label>
+        <select
+          name="status"
+          required
+          className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="completed">Concluído</option>
+          <option value="pending">Pendente</option>
+          <option value="overdue">Atrasado</option>
+        </select>
       </div>
 
       <div>
