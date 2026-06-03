@@ -1,35 +1,54 @@
-import { getReportData } from "@/app/actions/transactions";
+import { getReportData, getDashboardStats } from "@/app/actions/transactions";
 import { NextRequest, NextResponse } from "next/server";
+import * as XLSX from "xlsx";
 
 export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams;
-  const format = searchParams.get("format") || "csv";
-
   const report = await getReportData();
+  const stats = await getDashboardStats();
 
-  const headers = ["Data", "Descrição", "Categoria", "Tipo", "Valor", "Pagamento", "Status", "Observações"];
-  
-  const rows = report.transactions.map((tx: any) => [
-    new Date(tx.date).toLocaleDateString("pt-BR"),
-    tx.description,
-    tx.categoryName || "Sem categoria",
-    tx.type === "income" ? "Receita" : "Despesa",
-    tx.type === "income" ? tx.amount : -tx.amount,
-    tx.paymentMethod === "pix" ? "PIX" : tx.paymentMethod === "credit" ? "Crédito" : "Débito",
-    tx.status === "completed" ? "Pago" : tx.status === "pending" ? "Pendente" : "Atrasado",
-    tx.notes || "",
-  ]);
+  const transactionsSheet = report.transactions.map((tx: any) => ({
+    Data: new Date(tx.date!).toLocaleDateString("pt-BR"),
+    Descrição: tx.description,
+    Categoria: tx.categoryName || "Sem categoria",
+    Tipo: tx.type === "income" ? "Receita" : "Despesa",
+    Valor: tx.type === "income" ? tx.amount : -tx.amount,
+    "Método de Pagamento": tx.paymentMethod === "pix" ? "PIX" : tx.paymentMethod === "credit" ? "Crédito" : "Débito",
+    Status: tx.status === "completed" ? "Pago" : tx.status === "pending" ? "Pendente" : "Atrasado",
+    Observações: tx.notes || "",
+  }));
 
-  const csvContent = [
-    headers.join(","),
-    ...rows.map((row) => row.map((cell) => `"${cell}"`).join(",")),
-  ].join("\n");
+  const summarySheet = [
+    { "Métrica": "Saldo Total", "Valor": stats.totalBalance },
+    { "Métrica": "Receitas (Mês)", "Valor": stats.monthlyIncome },
+    { "Métrica": "Despesas (Mês)", "Valor": stats.monthlyExpense },
+    { "Métrica": "Boletos Pendentes", "Valor": stats.pendingBills },
+  ];
 
-  const filename = `relatorio-financeiro-${new Date().toISOString().split("T")[0]}.${format}`;
+  const paymentMethodSheet = [
+    { Método: "PIX", "Total Receitas": report.paymentMethodSummary.pix.income, "Total Despesas": report.paymentMethodSummary.pix.expense },
+    { Método: "Crédito", "Total Receitas": report.paymentMethodSummary.credit.income, "Total Despesas": report.paymentMethodSummary.credit.expense },
+    { Método: "Débito", "Total Receitas": report.paymentMethodSummary.debit.income, "Total Despesas": report.paymentMethodSummary.debit.expense },
+  ];
 
-  return new NextResponse(csvContent, {
+  const categorySheet = Object.entries(report.categorySummary).map(([name, amount]) => ({
+    Categoria: name,
+    "Total Despesas": amount,
+  }));
+
+  const workbook = XLSX.utils.book_new();
+
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(transactionsSheet), "Transações");
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(summarySheet), "Resumo");
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(paymentMethodSheet), "Por Pagamento");
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(categorySheet), "Por Categoria");
+
+  const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
+
+  const filename = `relatorio-financeiro-${new Date().toISOString().split("T")[0]}.xlsx`;
+
+  return new NextResponse(buffer, {
     headers: {
-      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       "Content-Disposition": `attachment; filename="${filename}"`,
     },
   });
