@@ -28,6 +28,7 @@ export default async function Home() {
             <Link href="/" className="font-semibold text-blue-600">Dashboard</Link>
             <Link href="/transactions" className="text-gray-600 hover:text-gray-900">Transações</Link>
             <Link href="/reports" className="text-gray-600 hover:text-gray-900">Relatórios</Link>
+            <Link href="/settings" className="text-gray-600 hover:text-gray-900">Configurações</Link>
           </div>
         </div>
       </nav>
